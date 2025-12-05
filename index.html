@@ -1,0 +1,82 @@
+<head>
+  <style> 
+    body { margin: 0; background-color: #050510; font-family: 'Courier New', Courier, monospace; } 
+    #ui-layer {
+        position: absolute; top: 20px; left: 20px;
+        color: #00ffea; background: rgba(0, 20, 40, 0.8);
+        padding: 15px; border: 1px solid #00ffea; border-radius: 4px;
+        pointer-events: none;
+        box-shadow: 0 0 10px #00ffea;
+    }
+    .dot { height: 10px; width: 10px; display: inline-block; border-radius: 50%; margin-right: 8px;}
+    h2 { margin-top: 0; font-size: 16px; text-transform: uppercase; border-bottom: 1px solid #00ffea; padding-bottom: 5px;}
+  </style>
+  <script src="//unpkg.com/force-graph"></script>
+</head>
+
+<body>
+  <div id="ui-layer">
+    <h2>Threat Visualizer</h2>
+    <div><span class="dot" style="background-color: #00ffea; box-shadow: 0 0 5px #00ffea;"></span>User</div>
+    <div><span class="dot" style="background-color: #ff00ff; box-shadow: 0 0 5px #ff00ff;"></span>Group</div>
+    <div><span class="dot" style="background-color: #ffff00;"></span>Managed Policy</div>
+    <div><span class="dot" style="background-color: #ff8800;"></span>Inline Policy (Hidden)</div>
+    <div style="margin-top: 5px;"><span class="dot" style="background-color: #ff0000; box-shadow: 0 0 8px red;"></span><b>ADMIN ACCESS</b></div>
+  </div>
+  
+  <div id="graph"></div>
+
+  <script>
+    fetch('./iam_data.json').then(res => res.json()).then(data => {
+        const Graph = ForceGraph()
+          (document.getElementById('graph'))
+            .graphData(data)
+            .nodeId('id')
+            .nodeLabel('id')
+            .nodeVal('val') 
+            .linkColor(() => 'rgba(0, 255, 234, 0.1)') 
+            .backgroundColor('#050510');
+
+        Graph.nodeCanvasObject((node, ctx, globalScale) => {
+          const label = node.id;
+          const fontSize = 12/globalScale;
+          
+          // --- COLOR LOGIC ---
+          let color = '#ffffff';
+          let isGlow = false;
+
+          if (node.group === 'user') { color = '#00ffea'; isGlow = true; } 
+          else if (node.group === 'group') { color = '#ff00ff'; } 
+          else if (node.group === 'policy_inline') { color = '#ff8800'; } 
+          else { 
+              // Managed Policies
+              if (node.id.includes("Admin")) { color = '#ff0000'; isGlow = true; } 
+              else { color = '#ffff00'; }
+          }
+
+          // Draw Glowing Aura
+          if (isGlow) {
+              ctx.beginPath();
+              ctx.arc(node.x, node.y, node.val * 2, 0, 2 * Math.PI, false);
+              ctx.fillStyle = color;
+              ctx.globalAlpha = 0.2; 
+              ctx.fill();
+              ctx.globalAlpha = 1.0; 
+          }
+
+          // Draw Solid Node
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, node.val, 0, 2 * Math.PI, false);
+          ctx.fillStyle = color;
+          ctx.fill();
+
+          // Draw Text Label
+          ctx.font = `${fontSize}px Consolas, monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = 'rgba(255,255,255,0.9)';
+          ctx.fillText(label, node.x, node.y + node.val + 2); 
+        });
+    });
+  </script>
+</body>
